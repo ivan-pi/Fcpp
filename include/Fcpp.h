@@ -35,6 +35,17 @@ constexpr CFI_type_t type();
 template<typename T>
 constexpr CFI_type_t type(){ return CFI_type_other; } 
 
+// Type code of a 4- or 8-byte integer, chosen by its width.
+// CFI_type_int, CFI_type_long, CFI_type_long_long and CFI_type_size_t may differ
+// from the fixed-width codes. Flang is one such compiler, and it always marks
+// integer arrays with the fixed-width code.
+template<typename T>
+constexpr CFI_type_t integer_type() {
+    static_assert(sizeof(T) == 4 || sizeof(T) == 8,
+        "Only 4- and 8-byte integers are supported");
+    return sizeof(T) == 4 ? CFI_type_int32_t : CFI_type_int64_t;
+}
+
 // Specializations for supported types
 template<>
 constexpr CFI_type_t type<char>(){ return CFI_type_char; }
@@ -47,21 +58,18 @@ constexpr CFI_type_t type<std::complex<float>>(){ return CFI_type_float_Complex;
 template<>
 constexpr CFI_type_t type<std::complex<double>>(){ return CFI_type_double_Complex; }
 template<>
-constexpr CFI_type_t type<int>(){ return CFI_type_int; } 
+constexpr CFI_type_t type<int>(){ return integer_type<int>(); }
 template<>
-constexpr CFI_type_t type<long>(){ return CFI_type_long; } 
+constexpr CFI_type_t type<long>(){ return integer_type<long>(); }
 template<>
-constexpr CFI_type_t type<long long>(){ return CFI_type_long_long; } 
+constexpr CFI_type_t type<long long>(){ return integer_type<long long>(); }
 template<>
-constexpr CFI_type_t type<std::size_t>(){ return CFI_type_size_t; }
+constexpr CFI_type_t type<std::size_t>(){ return integer_type<std::size_t>(); }
 template<>
 constexpr CFI_type_t type<int8_t>(){ return CFI_type_int8_t; }
 template<>
 constexpr CFI_type_t type<int16_t>(){ return CFI_type_int16_t; }
-//template<>
-//constexpr CFI_type_t type<std::int32_t>(){ return CFI_type_int32_t; }
-//template<>
-//constexpr CFI_type_t type<std::int64_t>(){ return CFI_type_int64_t; }
+// std::int32_t and std::int64_t are aliases of the types above
 template<>
 constexpr CFI_type_t type<void*>(){ return CFI_type_cptr; }
 
@@ -353,7 +361,7 @@ public:
     operator std::span<T>() const {
         static_assert(rank_ == 1,
             "Rank must be equal to 1 to convert implicitly to std::span");
-        assert(this->is_contiguous())
+        assert(this->is_contiguous());
         size_type n = this->get()->dim[0].extent;
         return {this->data(),n};
     }
@@ -362,7 +370,7 @@ public:
     // TODO: compile-time contiguity check
     std::span<T> flatten() {
         static_assert(rank_ > 1, "Rank must be higher than 1 to use .flatten()");
-        assert(this->is_contiguous())
+        assert(this->is_contiguous());
         size_type nelem = 1;
         for (int i = 0; i < rank_; ++i) {
             nelem *= this->extent(i);
